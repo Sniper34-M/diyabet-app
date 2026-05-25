@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diyabet Doz ve Takip Asistanı v1.7</title>
+    <!-- Tailwind CSS (Görsel yenileme için) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+        }
+
+        .tab-btn { transition: all 0.3s ease; }
+        .tab-active { background-color: #8b5cf6; color: white; box-shadow: 0 4px 14px 0 rgba(139, 92, 246, 0.39); }
+        .tab-inactive { background-color: #f1f5f9; color: #64748b; }
+        .tab-inactive:hover { background-color: #e2e8f0; color: #334155; }
+
+        .spinner {
+            border: 3px solid rgba(139, 92, 246, 0.2);
+            border-top: 3px solid #8b5cf6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen pb-10 bg-gradient-to-br from-slate-50 to-blue-50">
+
+    <div class="max-w-xl mx-auto pt-8 px-4">
+        
+        <!-- Üst Başlık -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600 mb-2">
+                Diyabet Asistanı
+            </h1>
+            <div class="inline-flex items-center px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-bold tracking-wider uppercase">
+                Yapay Zeka Destekli v1.7
+            </div>
+        </div>
+
+        <!-- 1. ADIM: Sensör Verileri -->
+        <div class="glass-card rounded-2xl p-6 mb-6 border-t-4 border-t-blue-400">
+            <h2 class="text-lg font-bold text-blue-900 mb-4 flex items-center">
+                <span class="text-2xl mr-2">🩸</span> 1. Adım: Sensör Verileri
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-600 mb-1">Anlık Şeker (mg/dL)</label>
+                    <input type="number" id="currentBG" placeholder="Örn: 145" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all bg-slate-50">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-600 mb-1">Şekerin Gidişatı (Trend)</label>
+                    <select id="trendArrow" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all bg-slate-50">
+                        <option value="stable">➡️ Sabit (Yatay)</option>
+                        <option value="rising">↗️ Yükseliyor</option>
+                        <option value="falling">↘️ Düşüyor</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. ADIM: Karbonhidrat Girişi & Yapay Zeka -->
+        <div class="glass-card rounded-2xl p-6 mb-6 border-t-4 border-t-purple-400">
+            <h2 class="text-lg font-bold text-purple-900 mb-4 flex items-center">
+                <span class="text-2xl mr-2">🍽️</span> 2. Adım: Öğün Analizi
+            </h2>
+            
+            <!-- AI Sekmeleri -->
+            <div class="flex space-x-2 mb-5 p-1 bg-slate-100 rounded-xl">
+                <button onclick="switchTab('text')" id="tab-text" class="flex-1 py-2 text-sm font-semibold rounded-lg tab-btn tab-active">✍️ Yazarak Analiz</button>
+                <button onclick="switchTab('camera')" id="tab-camera" class="flex-1 py-2 text-sm font-semibold rounded-lg tab-btn tab-inactive">📸 Fotoğraf Analizi</button>
+            </div>
+
+            <!-- Yazarak Analiz Paneli -->
+            <div id="panel-text" class="block animate-fade-in">
+                <div class="flex justify-between items-end mb-2">
+                    <label class="block text-sm font-medium text-slate-600">Yediklerinizi detaylıca yazın:</label>
+                    <button id="btn-mic" onclick="startSpeechRecognition()" class="flex items-center text-xs font-bold px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors shadow-sm active:scale-95" title="Sesle Yazdır">
+                        <span id="mic-icon" class="text-base mr-1">🎤</span> Sesle Söyle
+                    </button>
+                </div>
+                <textarea id="mealTextInput" rows="3" placeholder="Örn: 1 porsiyon kuru fasulye, 1 kase pilav, 1 kase cacık ve su" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-purple-500 outline-none transition-all resize-none mb-3 bg-slate-50"></textarea>
+                <button onclick="analyzeTextMeal()" class="w-full py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-xl font-bold hover:shadow-lg hover:from-purple-700 hover:to-indigo-700 transition-all active:scale-[0.98]">
+                    ✨ Yapay Zekaya Hesaplat
+                </button>
+            </div>
+
+            <!-- Kamera Paneli -->
+            <div id="panel-camera" class="hidden animate-fade-in">
+                <p class="text-sm text-slate-500 mb-3 text-center">Yemeğinizin fotoğrafını çekin, yapay zeka porsiyonları ve karbonhidratı otomatik tanısın.</p>
+                <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+                <button onclick="document.getElementById('cameraInput').click()" class="w-full py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-xl font-bold hover:shadow-lg hover:from-purple-700 hover:to-indigo-700 transition-all active:scale-[0.98] flex items-center justify-center">
+                    <span class="mr-2 text-xl">📷</span> Fotoğraf Çek / Yükle
+                </button>
+            </div>
+
+            <!-- AI Sonuç Alanı -->
+            <div id="ai-status" class="hidden mt-5 bg-purple-50 border border-purple-100 rounded-xl p-4">
+                <div id="ai-status-content" class="text-sm text-purple-900">
+                    <!-- Sonuçlar buraya eklenecek -->
+                </div>
+            </div>
+
+            <!-- Manuel Karbonhidrat Girişi (Her ihtimale karşı) -->
+            <div class="mt-5 pt-5 border-t border-slate-200">
+                <label class="block text-sm font-semibold text-slate-600 mb-1 flex justify-between">
+                    <span>Toplam Karbonhidrat (Gram)</span>
+                    <span class="text-xs text-slate-400 font-normal">AI otomatik doldurur</span>
+                </label>
+                <input type="number" id="mealCarbs" value="0" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all font-bold text-lg text-center bg-slate-50">
+            </div>
+        </div>
+
+        <!-- 3. ADIM: Hesaplama ve Uygulama -->
+        <div class="glass-card rounded-2xl p-6 mb-6 border-t-4 border-t-orange-500">
+            <h2 class="text-lg font-bold text-orange-900 mb-4 flex items-center">
+                <span class="text-2xl mr-2">💉</span> 3. Adım: Doz Hesaplama
+            </h2>
+
+            <div id="hypo-warning" class="hidden bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-lg mb-4 text-sm font-semibold">
+                🚨 KRİTİK UYARI: Kan şekeriniz düşük! İnsülin hesaplaması durduruldu. Lütfen hızla karbonhidrat alıp şekerinizi dengeleyin.
+            </div>
+
+            <button onclick="calculateDose()" class="w-full py-3 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-900 transition-all active:scale-[0.98] mb-2">
+                Dozu Hesapla ve Sonucu Gör
+            </button>
+            <p class="text-xs text-center text-slate-500 mb-4">Verileri kontrol edip hesapla butonuna basın.</p>
+
+            <!-- Novorapid Vurulma Alanı -->
+            <div id="result-box" class="hidden mt-4 bg-orange-50 border border-orange-200 rounded-xl p-5">
+                <div id="dose-text" class="text-center mb-5"></div>
+                
+                <h3 class="font-bold text-orange-800 text-sm mb-3">Hesaplanan Dozu Hangi Öğün İçin Uyguluyorsunuz?</h3>
+                <div class="space-y-3">
+                    <button id="btn-nr-sabah" onclick="logInjection('Novorapid-Sabah')" class="w-full py-3 bg-[#e65100] text-white rounded-xl font-bold shadow-md hover:bg-[#bf360c] transition-all disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none">🌅 Sabah Dozu Olarak Kaydet</button>
+                    <button id="btn-nr-ogle" onclick="logInjection('Novorapid-Öğle')" class="w-full py-3 bg-[#e65100] text-white rounded-xl font-bold shadow-md hover:bg-[#bf360c] transition-all disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none">☀️ Öğle Dozu Olarak Kaydet</button>
+                    <button id="btn-nr-aksam" onclick="logInjection('Novorapid-Akşam')" class="w-full py-3 bg-[#e65100] text-white rounded-xl font-bold shadow-md hover:bg-[#bf360c] transition-all disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none">🌙 Akşam Dozu Olarak Kaydet</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bazal İnsülin (Levemir) -->
+        <div class="glass-card rounded-2xl p-6 mb-6 border-l-8 border-l-[#2e7d32]">
+            <h3 class="text-lg font-bold text-[#2e7d32] mb-1 flex items-center">🌿 Yeşil Kalem (Levemir)</h3>
+            <p class="text-xs text-slate-500 mb-4">24 saat etkili uzun salınımlı bazal insülininiz.</p>
+            <button id="btn-levemir" onclick="logInjection('Levemir')" class="w-full py-3 bg-[#2e7d32] text-white rounded-xl font-bold shadow-md hover:bg-[#1b5e20] transition-all active:scale-[0.98] disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none">
+                💉 Günlük Levemir Vuruldum
+            </button>
+        </div>
+
+        <!-- Geçmiş ve Günlük Yapay Zeka Özeti -->
+        <div class="glass-card rounded-2xl p-6 mb-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-800">📝 Bugünün Kayıtları</h3>
+                <button onclick="clearLogs()" class="px-3 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200 transition-colors">Sıfırla</button>
+            </div>
+            
+            <div id="logArea" class="max-h-48 overflow-y-auto space-y-2 mb-6">
+                <!-- Loglar Buraya Gelecek -->
+            </div>
+
+            <div class="bg-gradient-to-br from-indigo-50 to-purple-50 p-5 rounded-xl border border-indigo-100">
+                <h4 class="font-bold text-indigo-900 mb-1 flex items-center"><span class="mr-2">👨‍⚕️</span> Gün Sonu AI Analizi</h4>
+                <p class="text-xs text-indigo-700/80 mb-4">Tüm günlük kayıtlarınızı inceleyip yarın için tavsiye alın.</p>
+                <button id="btn-ai-summary" onclick="getDailyAIAssessment()" class="w-full py-2.5 bg-white text-indigo-600 border-2 border-indigo-200 rounded-xl font-bold shadow-sm hover:border-indigo-400 hover:text-indigo-700 transition-all active:scale-[0.98] flex justify-center items-center">
+                    Günü Değerlendir
+                </button>
+                <div id="ai-summary-result" class="hidden mt-4 text-sm text-indigo-900 bg-white p-4 rounded-lg border border-indigo-100 leading-relaxed shadow-inner"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Klinik Sabitler (Gizli) -->
+    <input type="hidden" id="targetBG" value="120">
+    <input type="hidden" id="isf" value="40">
+    <input type="hidden" id="carbRatio" value="15">
+
+    <!-- Özel Uyarı Modalı -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl transform scale-95 transition-transform duration-300" id="modal-inner">
+            <h3 id="modal-title" class="text-xl font-bold text-red-500 mb-2">Uyarı</h3>
+            <p id="modal-message" class="text-slate-600 text-sm mb-6"></p>
+            <button onclick="closeModal()" class="w-full py-3 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-900 transition-colors">Tamam, Anladım</button>
+        </div>
+    </div>
+
+    <!-- Özel Onay Modalı -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl transform scale-95 transition-transform duration-300" id="confirm-inner">
+            <h3 class="text-xl font-bold text-slate-800 mb-2">Kilitleri Aç?</h3>
+            <p class="text-slate-600 text-sm mb-6">Bugünün tüm giriş geçmişini ve kilitleri temizlemek istediğinize emin misiniz?</p>
+            <div class="flex space-x-3">
+                <button onclick="closeConfirmModal()" class="flex-1 py-3 bg-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-300 transition-colors">İptal</button>
+                <button onclick="executeClearLogs()" class="flex-1 py-3 bg-red-500 text-white rounded-xl font-bold hover:bg-red-600 transition-colors">Evet, Temizle</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let calculatedDose = 0;
+        const apiKey = ""; // Gemini API Key
+
+        // --- UI & MODAL YARDIMCILARI ---
+        function switchTab(tab) {
+            const btnText = document.getElementById('tab-text');
+            const btnCamera = document.getElementById('tab-camera');
+            const panelText = document.getElementById('panel-text');
+            const panelCamera = document.getElementById('panel-camera');
+
+            if (tab === 'text') {
+                btnText.className = "flex-1 py-2 text-sm font-semibold rounded-lg tab-btn tab-active";
+                btnCamera.className = "flex-1 py-2 text-sm font-semibold rounded-lg tab-btn tab-inactive";
+                panelText.classList.remove('hidden');
+                panelCamera.classList.add('hidden');
+            } else {
+                btnCamera.className = "flex-1 py-2 text-sm font-semibold rounded-lg tab-btn tab-active";
+                btnText.className = "flex-1 py-2 text-sm font-semibold rounded-lg tab-btn tab-inactive";
+                panelCamera.classList.remove('hidden');
+                panelText.classList.add('hidden');
+            }
+        }
+
+        function showModal(title, message, isError = true) {
+            const modal = document.getElementById('custom-modal');
+            const inner = document.getElementById('modal-inner');
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-title').className = `text-xl font-bold mb-2 ${isError ? 'text-red-500' : 'text-blue-600'}`;
+            document.getElementById('modal-message').innerHTML = message;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            // Animasyon için kısa gecikme
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                inner.classList.remove('scale-95');
+                inner.classList.add('scale-100');
+            }, 10);
+        }
+        
+        function closeModal() { 
+            const modal = document.getElementById('custom-modal');
+            const inner = document.getElementById('modal-inner');
+            modal.classList.add('opacity-0');
+            inner.classList.remove('scale-100');
+            inner.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 300);
+        }
+
+        function clearLogs() {
+            const modal = document.getElementById('confirm-modal');
+            const inner = document.getElementById('confirm-inner');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                inner.classList.remove('scale-95');
+                inner.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            const inner = document.getElementById('confirm-inner');
+            modal.classList.add('opacity-0');
+            inner.classList.remove('scale-100');
+            inner.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 300);
+        }
+
+        // Güvenli API Çağrısı (Exponential Backoff)
+        async function fetchWithRetry(url, options, retries = 5) {
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (e) {
+                    if (i === retries - 1) throw e;
+                    await new Promise(res => setTimeout(res, delays[i]));
+                }
+            }
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        // --- YENİ ÖZELLİK: SESLİ KOMUT (MİKROFON İLE YAZDIRMA) ---
+        function startSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                showModal("Desteklenmiyor", "Tarayıcınız sesli yazma özelliğini desteklemiyor. Lütfen Chrome, Edge veya Safari'nin güncel bir sürümünü kullanın.");
+                return;
+            }
+
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'tr-TR';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            const btnMic = document.getElementById('btn-mic');
+            const micIcon = document.getElementById('mic-icon');
+            const textArea = document.getElementById('mealTextInput');
+
+            recognition.onstart = function() {
+                // Butonu dinleniyor moduna al (Kırmızı ve yanıp sönen)
+                btnMic.classList.remove('bg-blue-100', 'text-blue-700');
+                btnMic.classList.add('bg-red-100', 'text-red-700', 'animate-pulse');
+                micIcon.innerText = "🔴";
+                textArea.placeholder = "Sizi dinliyorum... Yediklerinizi söyleyin.";
+            };
+
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                const currentText = textArea.value;
+                // Kutu doluysa metnin sonuna boşluk bırakıp ekle
+                textArea.value = currentText ? currentText + " " + transcript : transcript;
+            };
+
+            recognition.onerror = function(event) {
+                console.error("Mikrofon hatası:", event.error);
+                if(event.error === 'not-allowed') {
+                    showModal("Mikrofon İzni Gerekli", "Sesli komut özelliğini kullanabilmek için tarayıcınızın mikrofon kullanımına izin vermelisiniz.");
+                }
+            };
+
+            recognition.onend = function() {
+                // Butonu normal haline geri çevir
+                btnMic.classList.add('bg-blue-100', 'text-blue-700');
+                btnMic.classList.remove('bg-red-100', 'text-red-700', 'animate-pulse');
+                micIcon.innerText = "🎤";
+                textArea.placeholder = "Örn: 1 porsiyon kuru fasulye, 1 kase pilav, 1 kase cacık ve su";
+            };
+
+            recognition.start();
+        }
+
+        // --- YENİ ÖZELLİK: YAZARAK YEMEK ANALİZİ (TEXT TO CARB) ---
+        async function analyzeTextMeal() {
+            const foodText = document.getElementById('mealTextInput').value.trim();
+            if (!foodText) {
+                showModal("Eksik Bilgi", "Lütfen hesaplanmasını istediğiniz yemekleri metin kutusuna yazın.");
+                return;
+            }
+
+            const aiStatusBox = document.getElementById('ai-status');
+            const aiContent = document.getElementById('ai-status-content');
+            aiStatusBox.classList.remove('hidden');
+            
+            aiContent.innerHTML = `
+                <div class="flex items-center space-x-3">
+                    <div class="spinner"></div>
+                    <div class="font-medium">Besin veritabanı taranıyor ve karbonhidratlar hesaplanıyor...</div>
+                </div>`;
+
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                
+                const prompt = `Sen uzman bir diyabet diyetisyenisin. Hasta şu öğünü yiyecek: "${foodText}". 
+                Bu yiyeceklerin normal porsiyon büyüklüklerine göre internetteki standart besin değerlerini kullanarak tahmini karbonhidrat (gram) değerlerini hesapla.
+                SADECE şu formatta geçerli bir JSON döndür. Başka hiçbir metin veya markdown işareti ekleme:
+                {
+                    "carbs": 65,
+                    "description": "Kuru fasulye (1 porsiyon): 25g, Pilav (1 porsiyon): 35g, Cacık: 5g",
+                    "advice": "Pilav kan şekerini hızlı yükseltebilir, tokluk şekerinizi yakından takip edin."
+                }`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: { responseMimeType: "application/json" }
+                };
+
+                const result = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const aiText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!aiText) throw new Error("Yapay zeka yanıt döndüremedi.");
+
+                const parsedData = JSON.parse(aiText);
+                const detectedCarbs = parsedData.carbs || 0;
+                
+                // Karbonhidratı kutuya yaz
+                document.getElementById('mealCarbs').value = detectedCarbs;
+
+                // Arayüzü güncelle
+                aiContent.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex items-center text-green-700 font-bold"><span class="mr-2 text-lg">✅</span> Analiz Tamamlandı</div>
+                        <div class="bg-white/50 p-3 rounded-lg text-slate-700 border border-purple-100">
+                            <div class="mb-2">🍽️ <b>Bulunan Besinler:</b><br><span class="text-slate-600">${parsedData.description}</span></div>
+                            <div>⚖️ <b>Toplam Karbonhidrat:</b> <span class="font-black text-orange-600 text-lg">${detectedCarbs}g</span></div>
+                        </div>
+                        <div class="bg-blue-50 p-3 rounded-lg text-blue-800 border-l-4 border-blue-400 text-sm">
+                            💡 <b>Beslenme Uzmanı Notu:</b> ${parsedData.advice}
+                        </div>
+                    </div>
+                `;
+
+                // Eğer şeker değeri girilmişse, otomatik hesaplamayı tetikle
+                if (document.getElementById('currentBG').value) {
+                    aiContent.innerHTML += `<div class="mt-3 text-xs font-bold text-slate-500 text-center animate-pulse">⬇️ İğne dozunuz aşağıda otomatik hesaplandı ⬇️</div>`;
+                    calculateDose();
+                } else {
+                    aiContent.innerHTML += `<div class="mt-3 text-xs font-semibold text-red-500 text-center">⚠️ Dozajın hesaplanması için lütfen 1. Adımdaki Şeker Değerinizi de girin ve "Dozu Hesapla" butonuna basın.</div>`;
+                }
+
+            } catch (error) {
+                console.error(error);
+                aiContent.innerHTML = `<div class="text-red-600 font-semibold">❌ Analiz sırasında bağlantı hatası oluştu. Lütfen karbonhidratı manuel girin.</div>`;
+            }
+        }
+
+        // --- MEVCUT ÖZELLİK: KAMERA İLE ANALİZ (GÜNCELLENMİŞ UI) ---
+        document.getElementById('cameraInput').addEventListener('change', async function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const aiStatusBox = document.getElementById('ai-status');
+            const aiContent = document.getElementById('ai-status-content');
+            aiStatusBox.classList.remove('hidden');
+            
+            aiContent.innerHTML = `
+                <div class="flex items-center space-x-3">
+                    <div class="spinner"></div>
+                    <div class="font-medium">Fotoğraf işleniyor ve karbonhidratlar hesaplanıyor...</div>
+                </div>`;
+            
+            try {
+                const base64String = await fileToBase64(file);
+                const base64Data = base64String.split(',')[1];
+                const mimeType = file.type;
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: "Sen uzman bir diyabet diyetisyenisin. Bu yemek fotoğrafını analiz et ve içindeki tahmini toplam karbonhidrat miktarını gram cinsinden bul. SADECE şu formatta geçerli bir JSON döndür: {\"carbs\": 45, \"description\": \"Tabakta makarna ve köfte görünüyor.\", \"advice\": \"Makarna kan şekerini...\"}. Başka metin ekleme." },
+                            { inlineData: { mimeType: mimeType, data: base64Data } }
+                        ]
+                    }],
+                    generationConfig: { responseMimeType: "application/json" }
+                };
+
+                const result = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const aiText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!aiText) throw new Error("Yapay zeka yanıt döndüremedi.");
+
+                const parsedData = JSON.parse(aiText);
+                const detectedCarbs = parsedData.carbs || 0; 
+                
+                document.getElementById('mealCarbs').value = detectedCarbs;
+
+                aiContent.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex items-center text-green-700 font-bold"><span class="mr-2 text-lg">✅</span> Görüntü Analizi Tamamlandı</div>
+                        <div class="bg-white/50 p-3 rounded-lg text-slate-700 border border-purple-100">
+                            <div class="mb-2">🍽️ <b>Görülen Besinler:</b><br><span class="text-slate-600">${parsedData.description}</span></div>
+                            <div>⚖️ <b>Tahmini Karbonhidrat:</b> <span class="font-black text-orange-600 text-lg">${detectedCarbs}g</span></div>
+                        </div>
+                        <div class="bg-blue-50 p-3 rounded-lg text-blue-800 border-l-4 border-blue-400 text-sm">
+                            💡 <b>Not:</b> ${parsedData.advice}
+                        </div>
+                    </div>
+                `;
+
+                if (document.getElementById('currentBG').value) {
+                    calculateDose();
+                }
+
+            } catch (error) {
+                console.error(error);
+                aiContent.innerHTML = `<div class="text-red-600 font-semibold">❌ Görüntü analiz edilemedi. Lütfen elle yazarak analiz etmeyi deneyin.</div>`;
+            }
+        });
+
+        // --- DOZ HESAPLAMA MOTORU ---
+        function calculateDose() {
+            const currentBG = parseFloat(document.getElementById('currentBG').value);
+            const targetBG = parseFloat(document.getElementById('targetBG').value);
+            const isf = parseFloat(document.getElementById('isf').value);
+            const mealCarbs = parseFloat(document.getElementById('mealCarbs').value) || 0;
+            const carbRatio = parseFloat(document.getElementById('carbRatio').value);
+            const trendArrow = document.getElementById('trendArrow').value;
+
+            document.getElementById('hypo-warning').classList.add('hidden');
+
+            if (!currentBG) {
+                showModal("Eksik Bilgi", "İnsülin dozunu hesaplayabilmemiz için 1. Adımdaki 'Anlık Şeker' değerini girmelisiniz.");
+                return;
+            }
+
+            if (currentBG < 80 || (trendArrow === 'falling' && currentBG < 105)) {
+                document.getElementById('hypo-warning').classList.remove('hidden');
+                document.getElementById('result-box').classList.add('hidden');
+                return;
+            }
+
+            let correctionDose = currentBG > targetBG ? (currentBG - targetBG) / isf : 0;
+            if (trendArrow === 'falling' && correctionDose > 0) correctionDose = 0; 
+            
+            let mealDose = mealCarbs / carbRatio;
+            calculatedDose = Math.round(correctionDose + mealDose);
+
+            const resultBox = document.getElementById('result-box');
+            resultBox.classList.remove('hidden');
+            
+            document.getElementById('dose-text').innerHTML = `
+                <div class="text-slate-600 font-semibold mb-1">Gerekli Toplam İnsülin Dozu</div>
+                <div class="text-5xl font-black text-[#e65100] mb-2">${calculatedDose} <span class="text-2xl">Ünite</span></div>
+                <div class="text-xs text-slate-500 bg-white inline-block px-3 py-1 rounded-full border border-orange-100">
+                    Düzeltme: ${correctionDose.toFixed(1)}Ü | Yemek: ${mealDose.toFixed(1)}Ü
+                </div>
+            `;
+            
+            resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // --- GÜNLÜK VE KAYIT ---
+        function logInjection(type) {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('tr-TR').slice(0,5);
+            let logMsg = "";
+
+            if (type.startsWith('Novorapid')) {
+                const bg = document.getElementById('currentBG').value;
+                const carbs = document.getElementById('mealCarbs').value;
+                const mealName = document.getElementById('mealTextInput').value || 'Tanımsız/Kamera';
+                
+                logMsg = `
+                    <div class="flex justify-between items-start w-full">
+                        <div>
+                            <span class="font-bold text-orange-600">${type}</span> - <span class="font-black">${calculatedDose} Ünite</span><br>
+                            <span class="text-xs text-slate-500">Şeker: ${bg} | Karb: ${carbs}g</span>
+                        </div>
+                        <div class="text-xs font-bold text-slate-400">${timeStr}</div>
+                    </div>
+                `;
+                
+                // Formu Temizle
+                document.getElementById('result-box').classList.add('hidden');
+                document.getElementById('currentBG').value = '';
+                document.getElementById('mealCarbs').value = '0';
+                document.getElementById('mealTextInput').value = '';
+                document.getElementById('ai-status').classList.add('hidden');
+            } else if (type === 'Levemir') {
+                logMsg = `
+                    <div class="flex justify-between items-start w-full">
+                        <div><span class="font-bold text-green-700">Levemir (Bazal)</span> uygulandı.</div>
+                        <div class="text-xs font-bold text-slate-400">${timeStr}</div>
+                    </div>
+                `;
+            }
+
+            let logs = JSON.parse(localStorage.getItem('diabetesLogs')) || [];
+            logs.unshift({ type: type, timestamp: now.toISOString(), message: logMsg });
+            localStorage.setItem('diabetesLogs', JSON.stringify(logs));
+
+            updateLogDisplay();
+            enforceSafetyLocks();
+            showModal("Kayıt Başarılı", "İğne dozunuz sisteme başarıyla kaydedildi.", false);
+        }
+
+        function updateLogDisplay() {
+            let logs = JSON.parse(localStorage.getItem('diabetesLogs')) || [];
+            const logArea = document.getElementById('logArea');
+            const todayLogs = logs.filter(log => new Date(log.timestamp).toDateString() === new Date().toDateString());
+            
+            if (todayLogs.length > 0) {
+                logArea.innerHTML = todayLogs.map(log => `
+                    <div class="bg-white p-3 rounded-xl border border-slate-100 shadow-sm flex items-center">
+                        ${log.message}
+                    </div>
+                `).join('');
+            } else {
+                logArea.innerHTML = '<div class="text-center text-sm text-slate-400 py-4">Bugün için henüz bir kayıt bulunmuyor.</div>';
+            }
+        }
+
+        function executeClearLogs() {
+            localStorage.removeItem('diabetesLogs');
+            updateLogDisplay();
+            enforceSafetyLocks();
+            closeConfirmModal();
+            document.getElementById('ai-summary-result').classList.add('hidden');
+        }
+
+        function enforceSafetyLocks() {
+            const logs = JSON.parse(localStorage.getItem('diabetesLogs')) || [];
+            const todayStr = new Date().toDateString();
+            let locks = { 'Levemir': false, 'Novorapid-Sabah': false, 'Novorapid-Öğle': false, 'Novorapid-Akşam': false };
+
+            logs.forEach(log => {
+                if (new Date(log.timestamp).toDateString() === todayStr && locks.hasOwnProperty(log.type)) {
+                    locks[log.type] = true;
+                }
+            });
+
+            const btnLevemir = document.getElementById('btn-levemir');
+            if (locks['Levemir']) {
+                btnLevemir.disabled = true; btnLevemir.innerHTML = "🔒 Bugünün Levemir Dozu Tamamlandı";
+            } else {
+                btnLevemir.disabled = false; btnLevemir.innerHTML = "💉 Günlük Levemir Vuruldum";
+            }
+
+            updateNovorapidUI('btn-nr-sabah', locks['Novorapid-Sabah'], "🌅 Sabah Dozu Tamamlandı");
+            updateNovorapidUI('btn-nr-ogle', locks['Novorapid-Öğle'], "☀️ Öğle Dozu Tamamlandı");
+            updateNovorapidUI('btn-nr-aksam', locks['Novorapid-Akşam'], "🌙 Akşam Dozu Tamamlandı");
+        }
+
+        function updateNovorapidUI(btnId, isLocked, successText) {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            if (isLocked) {
+                btn.disabled = true; btn.innerHTML = "🔒 " + successText;
+            } else {
+                btn.disabled = false;
+                if(btnId === 'btn-nr-sabah') btn.innerHTML = "🌅 Sabah Dozu Olarak Kaydet";
+                if(btnId === 'btn-nr-ogle') btn.innerHTML = "☀️ Öğle Dozu Olarak Kaydet";
+                if(btnId === 'btn-nr-aksam') btn.innerHTML = "🌙 Akşam Dozu Olarak Kaydet";
+            }
+        }
+
+        // --- GÜN SONU YAPAY ZEKA DEĞERLENDİRMESİ ---
+        async function getDailyAIAssessment() {
+            const logs = JSON.parse(localStorage.getItem('diabetesLogs')) || [];
+            const todayLogs = logs.filter(log => new Date(log.timestamp).toDateString() === new Date().toDateString());
+            
+            if (todayLogs.length === 0) {
+                showModal("Kayıt Yok", "Analiz edebilmem için bugün en az 1 kez iğne verisi girmelisiniz.");
+                return;
+            }
+
+            const btn = document.getElementById('btn-ai-summary');
+            const resultDiv = document.getElementById('ai-summary-result');
+            
+            btn.innerHTML = '<div class="spinner mr-2" style="width:16px;height:16px;border-width:2px;"></div> Analiz Ediliyor...';
+            btn.disabled = true;
+            resultDiv.classList.add('hidden');
+
+            try {
+                // HTML taglarını temizleyerek AI'a metin yolla
+                const logsText = todayLogs.map(l => l.message.replace(/<[^>]*>?/gm, '').replace(/\s+/g, ' ').trim()).join(" | ");
+                const prompt = `Sen empatik ve profesyonel bir diyabet asistanısın. Hastanın bugünkü logları: [${logsText}]. 
+                Lütfen bu verilere bakarak bugünün şeker yönetimi hakkında kısa, dostane bir özet geç ve yarına dair motive edici 1 tavsiye ver. Yanıtın 3 cümleyi geçmesin.`;
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                const payload = { contents: [{ parts: [{ text: prompt }] }] };
+
+                const result = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const aiText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!aiText) throw new Error("Boş yanıt.");
+                
+                resultDiv.innerHTML = "<strong>Günün Değerlendirmesi:</strong><br><br>" + aiText;
+                resultDiv.classList.remove('hidden');
+
+            } catch (error) {
+                console.error(error);
+                showModal("Bağlantı Hatası", "Özet oluşturulurken bir hata meydana geldi.");
+            } finally {
+                btn.innerHTML = 'Günü Değerlendir';
+                btn.disabled = false;
+            }
+        }
+
+        window.onload = function() {
+            updateLogDisplay();
+            enforceSafetyLocks();
+            setInterval(enforceSafetyLocks, 60000); 
+        };
+    </script>
+</body>
+</html>
